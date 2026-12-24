@@ -1,0 +1,10 @@
+# Python 3.12. Install the appropriate PyTorch build for your device first.
+torch==2.7.1
+numpy==2.5.4
+zarr==2.18.7
+gym-pusht==0.1.8
+gymnasium==1.4.0
+pymunk==6.11.1
+diffusers==0.43.0
+matplotlib==3.11.2
+Pillow==13.0.0

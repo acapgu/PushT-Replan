@@ -1,0 +1,21 @@
+# Only source files and setup instructions are published.
+# Keep datasets, weights, logs, notebooks and local settings private by default.
+*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/analyze_failures.py
+!/evaluate_policy.py
+!/study_quality.py
+!/train_unet.py
+
+# pusht/data contains Python loaders. The root data/ directory stays ignored.
+!/pusht/
+!/pusht/**/
+!/pusht/**/*.py
+!/tests/
+!/tests/**/
+!/tests/**/*.py
+__pycache__/
+.ipynb_checkpoints/
+.venv*/

@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PushT-Replan · 一次重规划改变了什么？</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#152942;--sub:#586c81;--line:#d6e0e7;--blue:#4166c4;--green:#008272;--orange:#d76227}
+body{margin:0;background:#f3f6f8;color:var(--ink);font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1020px,94%);margin:0 auto;padding:22px 0}
+header,.row,.head,.controls,.keys,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,.row,.head{justify-content:space-between}
+h1{font-size:clamp(21px,3vw,30px);margin:4px 0 0;letter-spacing:-.6px;line-height:1.4}
+.brand{font-size:12px;font-weight:750;letter-spacing:1.7px;color:var(--green)}
+.brand:before{content:"";display:inline-block;width:15px;height:15px;clip-path:polygon(0 0,100% 0,100% 25%,62% 25%,62% 100%,38% 100%,38% 25%,0 25%);background:currentColor;margin-right:8px;vertical-align:-2px;transform:rotate(32deg)}
+button,select{border:1px solid var(--line);background:white;color:var(--ink);font:inherit;font-weight:600;padding:7px 13px;border-radius:9px;cursor:pointer}
+button:hover,select:hover{border-color:#839bac}
+button[aria-pressed=true],#play{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.keys{color:var(--sub);font-size:13px;gap:17px;margin:13px 0}
+.keys span:before,.key:before{content:"";display:inline-block;width:11px;height:11px;background:var(--c);margin-right:6px;border-radius:2px;vertical-align:0}
+.keys .ball:before{background:#f08c49;border-radius:50%}
+.keys .goal:before{border:1px dashed #637589;background:#e1e7ef}
+.keys .event:before{background:var(--orange);transform:rotate(45deg);border-radius:0;width:8px;height:8px}
+#meta{margin-left:auto}
+.boards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+article,section{background:white;border:1px solid var(--line);border-radius:15px;overflow:hidden}
+article{--c:var(--blue)}article+article{--c:var(--green)}
+.head{padding:11px 18px 8px;font-size:16px;font-weight:650}
+.score{font-size:24px;font-weight:700;color:var(--c)}
+.board{background-color:#f9fbfc;background-image:radial-gradient(#d4dee6 .8px,transparent 1px);background-size:16px 16px;border-block:1px solid #e4ebef}
+canvas{display:block;width:100%}
+.board canvas{height:clamp(235px,35vh,385px)}
+.status{font-size:13px;padding:8px 17px;color:var(--sub)}
+section{margin-top:12px;padding:14px 18px}
+#why{color:#845121;background:#fff4e3;padding:8px 13px;border-radius:8px;font-size:13px;margin-top:12px}
+#chart{height:85px;cursor:crosshair}
+input{width:100%;margin:0;display:block;accent-color:var(--ink);cursor:ew-resize}
+.controls{margin-top:12px}
+#clock{margin-left:auto;font-size:15px;font-weight:bold}
+#diff{color:var(--green);font-weight:bold}
+small{display:block;color:var(--sub);margin:9px 2px;font-size:12px}
+@media(max-width:670px){
+ main{padding:13px 0}.boards{gap:6px}.board canvas{height:43vw}.head{padding:7px 9px;gap:1px;font-size:13px}
+ .score{font-size:18px}.status{font-size:11px;padding:6px 8px}.keys{gap:9px;margin:9px 0;font-size:11px}
+ #meta{margin-left:0}button,select{font-size:12px;padding:7px 8px}.controls{gap:6px}
+ section{padding:10px}#clock{font-size:12px}#why{font-size:12px}#diff{font-size:13px}
+}
+</style>
+<main>
+<header>
+  <div><div class="brand">PUSHT-REPLAN</div><h1>换一段动作，能让 T 形块对得更准吗？</h1></div>
+  <nav id="cases" aria-label="选择示例"></nav>
+</header>
+<div class="keys">
+  <span class="ball">推动器</span><span class="goal">目标轮廓</span><span class="event">重规划时刻</span>
+  <b id="meta"></b>
+</div>
+<div class="boards">
+  <article>
+    <div class="head"><span class="key">A　原计划</span><span class="score" id="aScore"></span></div>
+    <div class="board"><canvas id="a" aria-label="原计划推送回放"></canvas></div>
+    <div class="status" id="aState"></div>
+  </article>
+  <article>
+    <div class="head"><span class="key">C　风险重规划</span><span class="score" id="cScore"></span></div>
+    <div class="board"><canvas id="c" aria-label="风险重规划推送回放"></canvas></div>
+    <div class="status" id="cState"></div>
+  </article>
+</div>
+<div id="why"></div>
+<section>
+  <div class="row"><b>覆盖率随动作变化</b><span id="diff"></span></div>
+  <canvas id="chart" aria-label="原计划与重规划覆盖率曲线，点击可跳转"></canvas>
+  <input type="range" min="0" value="0" id="seek" aria-label="回放步数">
+  <div class="controls">
+    <button id="play">播放</button><button id="start">从头看</button>
+    <button id="event">回看干预</button><button id="end">看结局</button>
+    <select id="speed" aria-label="播放速度">
+      <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+      <option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+    </select>
+    <span id="clock"></span>
+  </div>
+</section>
+<small>覆盖率超过 95% 即成功。两组从同一场景出发，首次干预后各自执行。提前结束的一侧停在末帧。示例用于解释动作，整体效果见实验报告。</small>
+</main>
+<script>
+const data = __PUSHT_PAYLOAD__;
+const el = id => document.getElementById(id);
+const blue = '#4166c4', green = '#008272';
+const pct = value => value === null ? '—' : (value * 100).toFixed(1) + '%';
+let pair, step, last, first, playing = false, tick = 0, highlight = false;
+const outline = new Path2D('M -60 0 H 60 V 30 H 15 V 120 H -15 V 30 H -60 Z');
+
+function canvas(id) {
+  const element = el(id);
+  const w = element.clientWidth, h = element.clientHeight;
+  const ratio = window.devicePixelRatio || 1;
+  element.width = Math.round(w * ratio);
+  element.height = Math.round(h * ratio);
+  const ctx = element.getContext('2d');
+  ctx.scale(ratio, ratio);
+  return {ctx, w, h};
+}
+
+function block(ctx, x, y, angle, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.fill(outline);
+  ctx.restore();
+}
+
+function drawBoard(id, record, color) {
+  const {ctx, w, h} = canvas(id);
+  const i = Math.min(step, record.poses.length - 1);
+  const [px, py, x, y, angle] = record.poses[i];
+  // 在两侧使用完全相同的视野。靠近目标时放大，保留推动器及物块边界。
+  const scale = Math.min(w, h) / view.size;
+  ctx.translate(w / 2, h / 2);
+  ctx.scale(scale, scale);
+  ctx.translate(-view.x, -view.y);
+  block(ctx, 256, 256, Math.PI / 4, '#d9e3eb');
+  block(ctx, x, y, angle, color);
+  ctx.save();
+  ctx.translate(256, 256);
+  ctx.rotate(Math.PI / 4);
+  ctx.setLineDash([5, 4]);
+  ctx.lineWidth = 1.7 / scale;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke(outline);
+  ctx.setLineDash([]);
+  ctx.lineWidth = .7 / scale;
+  ctx.strokeStyle = '#263e58';
+  ctx.stroke(outline);
+  ctx.restore();
+  // 橙色短线只连接过去的位置，不使用尚未发生的动作。
+  ctx.beginPath();
+  for (let j = Math.max(0, i - 10); j <= i; j++) {
+    ctx.lineTo(record.poses[j][0], record.poses[j][1]);
+  }
+  ctx.strokeStyle = '#df814d99';
+  ctx.lineWidth = 2.5 / scale;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(px, py, 15, 0, 2 * Math.PI);
+  ctx.fillStyle = '#ff9958';
+  ctx.fill();
+  ctx.strokeStyle = '#91471e';
+  ctx.lineWidth = 1.25 / scale;
+  ctx.stroke();
+  el(id + 'Score').textContent = pct(record.scores[i]);
+  let state = '按原动作队列执行';
+  if (id === 'c') {
+    const count = pair.events.filter(n => n <= step).length;
+    state = count ? '已重规划 ' + count + ' 次' : '尚未触发重规划';
+    if (pair.events.includes(step)) state = '◆ 本步更换动作计划';
+  }
+  if (i === record.poses.length - 1) {
+    state = (record.scores[i] > .95 ? '成功' : '未成功') + ' · 第 ' + i + ' 步结束';
+  }
+  el(id + 'State').textContent = state;
+}
+
+let view;
+function viewport() {
+  // 用本帧两个物块的顶点确定共同显示范围，平滑缩放不影响真实坐标。
+  let radius = 103;
+  for (const row of [pair.A, pair.C]) {
+    const pose = row.poses[Math.min(step, row.poses.length - 1)];
+    const [px, py, x, y, a] = pose;
+    radius = Math.max(radius, Math.abs(px-230)+18, Math.abs(py-285)+18);
+    for (const [u,v] of [[-60,0],[60,0],[60,30],[-60,30],[-15,120],[15,120]]) {
+      const dx = x + u*Math.cos(a) - v*Math.sin(a) - 230;
+      const dy = y + u*Math.sin(a) + v*Math.cos(a) - 285;
+      radius = Math.max(radius, Math.abs(dx), Math.abs(dy));
+    }
+  }
+  return {x:230, y:285, size:2*radius+30};
+}
+
+function chart() {
+  const {ctx,w,h} = canvas('chart');
+  const X = n => n * w / last;
+  const Y = score => 12 + (1-score)*(h-19);
+  for (const level of [0,.5,.95]) {
+    ctx.fillStyle = '#dde5eb';
+    ctx.fillRect(0,Y(level),w,1);
+  }
+  for (const [row,color] of [[pair.A,blue],[pair.C,green]]) {
+    ctx.beginPath();
+    for (let n=1; n<row.scores.length; n++) ctx.lineTo(X(n),Y(row.scores[n]));
+    ctx.strokeStyle=color;
+    ctx.lineWidth=2;
+    ctx.stroke();
+  }
+  for (const event of pair.events) {
+    ctx.fillStyle='#e07d3b';
+    ctx.fillRect(X(event),10,1,h-15);
+    ctx.save();
+    ctx.translate(X(event),6);
+    ctx.rotate(Math.PI/4);
+    ctx.fillRect(-3,-3,6,6);
+    ctx.restore();
+  }
+  ctx.fillStyle='#152942';
+  ctx.fillRect(X(step)-1,2,2,h-5);
+}
+
+function draw() {
+  view = viewport();
+  drawBoard('a',pair.A,blue);
+  drawBoard('c',pair.C,green);
+  el('seek').value=step;
+  el('clock').textContent=step+' / '+last+' 步';
+  const a = pair.A.scores[Math.min(step,pair.A.scores.length-1)];
+  const c = pair.C.scores[Math.min(step,pair.C.scores.length-1)];
+  const diff = (c-a)*100;
+  el('diff').textContent = step ? 'C − A　'+(diff>0?'+':'')+diff.toFixed(1)+' 个百分点' : '初始位置';
+  el('diff').style.color = diff < 0 ? '#9b471e' : green;
+  chart();
+}
+
+function pause() {
+  playing=false;
+  clearTimeout(tick);
+  el('play').textContent='播放';
+}
+
+function jump(n) {
+  pause();
+  step=Math.max(0,Math.min(n,last));
+  draw();
+}
+
+function play(short=false) {
+  pause();
+  if (step===last) step=0;
+  highlight=short;
+  playing=true;
+  el('play').textContent='暂停';
+  function next() {
+    draw();
+    if (step===last || (highlight && step>=first+7)) return pause();
+    const slow = highlight && step>=first-2 ? 3 : 1;
+    tick=setTimeout(()=>{step++;next()},100*slow/Number(el('speed').value));
+  }
+  next();
+}
+
+function selectCase(index) {
+  pair=data.cases[index];
+  last=Math.max(pair.A.poses.length,pair.C.poses.length)-1;
+  first=pair.events[0];
+  el('seek').max=last;
+  el('meta').textContent='场景 '+pair.scene+'　·　训练种子 '+pair.train;
+  el('event').disabled=!first;
+  el('why').textContent='本局没有满足风险规则的动作，两条轨迹可从头比较。';
+  if (first) {
+    const before=pct(pair.C.scores[first-1]);
+    el('why').textContent='第 '+first+' 步首次干预。覆盖率 '+before+'，上一步接触且下降不足 '+
+      (data.previous*100).toFixed(0)+' 个百分点，推动器移动 '+pair.speed+' px，超过 '+data.limit.toFixed(2)+' px。C 改用新计划。';
+  }
+  [...el('cases').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+  jump(first ? first+7 : 1);
+}
+
+data.cases.forEach((item,i)=>{
+  const button=document.createElement('button');
+  const wonA=item.A.scores.at(-1)>.95, wonC=item.C.scores.at(-1)>.95;
+  let label='同结果';
+  if (wonA!==wonC) label=wonC?'干预后成功':'干预后失手';
+  button.textContent='案例 '+(i+1)+' · '+label;
+  button.onclick=()=>selectCase(i);
+  el('cases').append(button);
+});
+el('play').onclick=()=>playing?pause():play();
+el('start').onclick=()=>{jump(0);play()};
+el('event').onclick=()=>{jump(first-10);play(true)};
+el('end').onclick=()=>jump(last);
+el('seek').oninput=e=>jump(Number(e.target.value));
+el('chart').onclick=e=>jump(Math.round(e.offsetX/el('chart').clientWidth*last));
+window.addEventListener('resize',draw);
+selectCase(0);
+</script>
+</html>

@@ -22,7 +22,7 @@
 
 ```bash
 python -m pip install -r requirements.txt
-python -m unittest tests.test_policy tests.test_risk_control
+python -m unittest discover -s tests
 ```
 
 ### 训练与评估
@@ -47,6 +47,20 @@ python -m pusht.analysis.closed_loop --runs 01_flow_unet_ema --geometry
 ```
 
 风险判断只使用决策时已有的接触、位移和覆盖率历史。离线分支分析可利用后续结果估计候选动作的潜在收益。几何精调额外使用物块形状、目标位姿和控制器参数，作为任务专用对照单独评估。
+
+### 查看干预效果
+
+以下命令读取同一次闭环评估。把目录换成刚才打印的路径，选择同时含 A 和 C 的一批。
+
+```bash
+python -m pusht.analysis.control_summary outputs/closed_loop
+python -m pusht.analysis.replay_control outputs/closed_loop
+python -m pusht.analysis.intervention_gain outputs/closed_loop --quick
+```
+
+- **整局对照**　按场景配对，汇总成功率与高覆盖阶段的单步回落率。可传入多批场景互不重叠的目录。随机对照用 `--baseline F`。仅检查原计划的预警召回率和精确率用 `--warnings-only`。
+- **交互回放**　打开生成的 HTML，点击「回看干预」比较两组动作。可重复添加 `--case 训练种子 场景编号`。网页内嵌所选轨迹，请在本地查看。
+- **同起点复评**　重放 A 组历史，只换一次计划，比较第 8 步覆盖率。需要保留原模型权重。去掉 `--quick` 可复评所有可选起点。
 
 ### 分析示范质量
 

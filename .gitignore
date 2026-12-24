@@ -19,3 +19,4 @@
 __pycache__/
 .ipynb_checkpoints/
 .venv*/
+!/pusht/analysis/replay_template.html

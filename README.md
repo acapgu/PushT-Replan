@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Push-T · 生成式推送策略与风险感知重规划
 
 在 Push-T 仿真中，圆形推动器需要把 T 形物块推到指定的位置和角度。物块接近目标时，一次多余的推动就可能破坏已经完成的对齐。**如果策略一次预测整段动作，什么时候值得提前放弃剩余动作，重新规划？**
@@ -63,7 +62,4 @@ python -m pusht.analysis.contact_risk --study outputs/quality_study
 
 - [Diffusion Policy](https://github.com/real-stanford/diffusion_policy) · 策略方法与示范数据
 - [Gym-PushT](https://pypi.org/project/gym-pusht/) · 二维推送仿真环境
-=======
-# PushT-Replan
-Generative robot manipulation on Push-T with Diffusion Policy, Flow Matching, demonstration quality analysis, and risk-aware replanning.
->>>>>>> 42b6fef57607577fef5f3f170ff18fca54196921
+
